@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -112,24 +113,45 @@ fun SlaktsparScreen(
                 )
             }
 
-            items(
-                items = uiState.personer,
-                key = { person -> person.id }
-            ) { person ->
-                PersonRad(
-                    person = person,
-                    onVaxlaGranskad = { id -> viewModel.vaxlaGranskad(id) },
-                    onRedigera = { personAttRedigera = person },
-                    onTaBort = { id -> viewModel.taBortPerson(id) },
-                    onOppnaKalla = { lank ->
-                        val url = if (lank.startsWith("http://") || lank.startsWith("https://")) {
-                            lank
-                        } else {
-                            "https://$lank"
-                        }
-                        runCatching { uriHandler.openUri(url) }
-                    }
+            item {
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "${uiState.antalGranskade} av ${uiState.totaltAntal} granskade",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
+            }
+
+            if (uiState.personer.isEmpty()) {
+                item {
+                    Text(
+                        text = "Inga personer tillagda ännu. Fyll i namn och släktgren ovan för att börja.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                }
+            } else {
+                items(
+                    items = uiState.personer,
+                    key = { person -> person.id }
+                ) { person ->
+                    PersonRad(
+                        person = person,
+                        onVaxlaGranskad = { id -> viewModel.vaxlaGranskad(id) },
+                        onRedigera = { personAttRedigera = person },
+                        onTaBort = { id -> viewModel.taBortPerson(id) },
+                        onOppnaKalla = { lank ->
+                            val url = if (lank.startsWith("http://") || lank.startsWith("https://")) {
+                                lank
+                            } else {
+                                "https://$lank"
+                            }
+                            runCatching { uriHandler.openUri(url) }
+                        }
+                    )
+                }
             }
         }
     }

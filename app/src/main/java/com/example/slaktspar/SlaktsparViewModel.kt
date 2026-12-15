@@ -7,7 +7,13 @@ import androidx.lifecycle.ViewModel
 
 data class SlaktsparUiState(
     val personer: List<SlaktPerson> = emptyList()
-)
+) {
+    val antalGranskade: Int
+        get() = personer.count { it.arGranskad }
+
+    val totaltAntal: Int
+        get() = personer.size
+}
 
 class SlaktsparViewModel : ViewModel() {
 
