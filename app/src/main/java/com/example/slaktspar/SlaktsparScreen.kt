@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -47,6 +52,8 @@ fun SlaktsparScreen(
     var dodsdatum by remember { mutableStateOf("") }
     var dodskalla by remember { mutableStateOf("") }
     var visaNamnfel by remember { mutableStateOf(false) }
+
+    var personAttRedigera by remember { mutableStateOf<SlaktPerson?>(null) }
 
     Scaffold(
         topBar = {
@@ -111,6 +118,9 @@ fun SlaktsparScreen(
             ) { person ->
                 PersonRad(
                     person = person,
+                    onVaxlaGranskad = { id -> viewModel.vaxlaGranskad(id) },
+                    onRedigera = { personAttRedigera = person },
+                    onTaBort = { id -> viewModel.taBortPerson(id) },
                     onOppnaKalla = { lank ->
                         val url = if (lank.startsWith("http://") || lank.startsWith("https://")) {
                             lank
@@ -122,6 +132,25 @@ fun SlaktsparScreen(
                 )
             }
         }
+    }
+
+    personAttRedigera?.let { person ->
+        RedigeraPersonDialog(
+            person = person,
+            onAvbryt = { personAttRedigera = null },
+            onSpara = { nyttNamn, nyGren, nyttFodelsedatum, nyFodelsekalla, nyttDodsdatum, nyDodskalla ->
+                viewModel.redigeraPerson(
+                    id = person.id,
+                    namn = nyttNamn,
+                    slaktgren = nyGren,
+                    fodelsedatum = nyttFodelsedatum,
+                    fodelsekalla = nyFodelsekalla,
+                    dodsdatum = nyttDodsdatum,
+                    dodskalla = nyDodskalla
+                )
+                personAttRedigera = null
+            }
+        )
     }
 }
 
@@ -225,6 +254,9 @@ private fun PersonFormular(
 @Composable
 private fun PersonRad(
     person: SlaktPerson,
+    onVaxlaGranskad: (Int) -> Unit,
+    onRedigera: () -> Unit,
+    onTaBort: (Int) -> Unit,
     onOppnaKalla: (String) -> Unit
 ) {
     Card(
@@ -234,15 +266,31 @@ private fun PersonRad(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = person.namn,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                text = person.slaktgren.visningsnamn,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = person.arGranskad,
+                    onCheckedChange = { onVaxlaGranskad(person.id) }
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = person.namn,
+                        style = MaterialTheme.typography.titleMedium,
+                        textDecoration = if (person.arGranskad) {
+                            TextDecoration.LineThrough
+                        } else {
+                            TextDecoration.None
+                        }
+                    )
+                    Text(
+                        text = person.slaktgren.visningsnamn,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -258,6 +306,18 @@ private fun PersonRad(
                 kalla = person.dodskalla,
                 onOppnaKalla = onOppnaKalla
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onRedigera) {
+                    Text("Redigera")
+                }
+                TextButton(onClick = { onTaBort(person.id) }) {
+                    Text("Ta bort")
+                }
+            }
         }
     }
 }
@@ -286,4 +346,116 @@ private fun DatumMedKallaRad(
             }
         }
     }
+}
+
+@Composable
+private fun RedigeraPersonDialog(
+    person: SlaktPerson,
+    onAvbryt: () -> Unit,
+    onSpara: (String, Slaktgren, String, String, String, String) -> Unit
+) {
+    var namn by remember(person.id) { mutableStateOf(person.namn) }
+    var valdGren by remember(person.id) { mutableStateOf(person.slaktgren) }
+    var fodelsedatum by remember(person.id) { mutableStateOf(person.fodelsedatum) }
+    var fodelsekalla by remember(person.id) { mutableStateOf(person.fodelsekalla) }
+    var dodsdatum by remember(person.id) { mutableStateOf(person.dodsdatum) }
+    var dodskalla by remember(person.id) { mutableStateOf(person.dodskalla) }
+    var visaNamnfel by remember(person.id) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onAvbryt,
+        title = { Text("Redigera person") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = namn,
+                    onValueChange = {
+                        namn = it
+                        if (visaNamnfel && it.isNotBlank()) {
+                            visaNamnfel = false
+                        }
+                    },
+                    label = { Text("Namn *") },
+                    isError = visaNamnfel,
+                    supportingText = if (visaNamnfel) {
+                        { Text("Ange ett namn") }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Slaktgren.entries.forEach { gren ->
+                        FilterChip(
+                            selected = valdGren == gren,
+                            onClick = { valdGren = gren },
+                            label = { Text(gren.visningsnamn) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = fodelsedatum,
+                    onValueChange = { fodelsedatum = it },
+                    label = { Text("Född") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = fodelsekalla,
+                    onValueChange = { fodelsekalla = it },
+                    label = { Text("Födelsekälla (URL)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = dodsdatum,
+                    onValueChange = { dodsdatum = it },
+                    label = { Text("Död") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = dodskalla,
+                    onValueChange = { dodskalla = it },
+                    label = { Text("Dödskälla (URL)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (namn.isBlank()) {
+                        visaNamnfel = true
+                    } else {
+                        onSpara(
+                            namn,
+                            valdGren,
+                            fodelsedatum,
+                            fodelsekalla,
+                            dodsdatum,
+                            dodskalla
+                        )
+                    }
+                }
+            ) {
+                Text("Spara")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onAvbryt) {
+                Text("Avbryt")
+            }
+        }
+    )
 }
